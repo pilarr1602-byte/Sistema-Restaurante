@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reservar | Sakura</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo"><i class="fas fa-utensils"></i><span>Sakura</span></div>
+            <button class="nav-toggle" id="navToggle"><i class="fas fa-bars"></i></button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="index.html"><i class="fas fa-home"></i> Inicio</a></li>
+                <li><a href="menu.html"><i class="fas fa-fish"></i> Menú</a></li>
+                <li><a href="reservar.html" class="active"><i class="fas fa-calendar-check"></i> Reservar</a></li>
+                <li id="adminLinkRes" style="display:none;"><a href="admin.html"><i class="fas fa-user-shield"></i> Admin</a></li>
+                <li><a href="#" id="authBtnRes"><i class="fas fa-sign-in-alt"></i> Ingresar</a></li>
+                <li id="logoutLiRes" style="display:none;"><a href="#" id="logoutBtnRes"><i class="fas fa-sign-out-alt"></i> Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="reserva-container">
+        <h1><i class="fas fa-calendar-alt"></i> Reservar Mesa</h1>
+        
+        <div id="userReservations" class="mis-reservas">
+            <h3><i class="fas fa-history"></i> Mis reservaciones</h3>
+            <div id="reservationsList"><p>🔐 Inicia sesión para ver tus reservaciones</p></div>
+        </div>
+
+        <form id="reservaForm" class="reserva-form">
+            <h3><i class="fas fa-plus-circle"></i> Nueva reservación</h3>
+            <div class="form-group">
+                <label><i class="fas fa-calendar-day"></i> Fecha:</label>
+                <input type="date" id="fecha" required>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-clock"></i> Hora:</label>
+                <select id="hora" required>
+                    <option value="12:00">12:00</option>
+                    <option value="13:00">13:00</option>
+                    <option value="14:00">14:00</option>
+                    <option value="15:00">15:00</option>
+                    <option value="18:00">18:00</option>
+                    <option value="19:00">19:00</option>
+                    <option value="20:00">20:00</option>
+                    <option value="21:00">21:00</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-smoking"></i> Área:</label>
+                <select id="area" required>
+                    <option value="no-fumar">🚭 No fumadores</option>
+                    <option value="fumar">🚬 Fumadores</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-users"></i> Personas:</label>
+                <input type="number" id="personas" min="1" max="10" value="2" required>
+            </div>
+            <button type="submit" class="btn-primary">Confirmar Reservación</button>
+        </form>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <div><i class="fas fa-phone"></i> +52 55 1234 5678</div>
+            <div><i class="fab fa-instagram"></i> @sakura.restaurant</div>
+        </div>
+    </footer>
+
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Ingresar</h2>
+            <input type="email" id="loginEmail" placeholder="Email">
+            <input type="password" id="loginPassword" placeholder="Contraseña">
+            <button id="doLogin">Ingresar</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, auth, initAuth } from './js/firebase-config.js';
+        import { collection, addDoc, getDocs, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { onAuthStateChanged, signOut, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        
+        initAuth();
+        let currentUser = null;
+        
+        async function loadUserReservations() {
+            if(!currentUser) {
+                document.getElementById("reservationsList").innerHTML = '<p>🔐 Inicia sesión para ver tus reservaciones</p>';
+                return;
+            }
+            
+            try {
+                const q = query(
+                    collection(db, "reservations"), 
+                    where("userId", "==", currentUser.uid),
+                    orderBy("fecha", "desc")
+                );
+                const snapshot = await getDocs(q);
+                
+                if(snapshot.empty) {
+                    document.getElementById("reservationsList").innerHTML = '<p>📅 No tienes reservaciones previas</p>';
+                    return;
+                }
+                
+                let html = '';
+                snapshot.forEach(doc => {
+                    const r = doc.data();
+                    const statusText = r.status === 'pendiente' ? '⏳ Pendiente' : r.status === 'activa' ? '✅ Activa' : '🏁 Finalizada';
+                    html += `
+                        <div class="reserva-item">
+                            <div>
+                                <i class="fas fa-calendar"></i> ${r.fecha} | 
+                                <i class="fas fa-clock"></i> ${r.hora} | 
+                                <i class="fas fa-users"></i> ${r.personas} personas | 
+                                ${r.area === "fumar" ? "🚬 Fumadores" : "🚭 No fumadores"}
+                            </div>
+                            <span class="status ${r.status}">${statusText}</span>
+                        </div>
+                    `;
+                });
+                document.getElementById("reservationsList").innerHTML = html;
+            } catch(error) {
+                console.error("Error cargando reservaciones:", error);
+                document.getElementById("reservationsList").innerHTML = '<p>❌ Error cargando tus reservaciones</p>';
+            }
+        }
+        
+        document.getElementById("reservaForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if(!currentUser) {
+                alert("⚠️ Debes iniciar sesión para reservar");
+                document.getElementById('loginModal').style.display = 'block';
+                return;
+            }
+            
+            const fecha = document.getElementById("fecha").value;
+            const hora = document.getElementById("hora").value;
+            const area = document.getElementById("area").value;
+            const personas = document.getElementById("personas").value;
+            
+            if(!fecha) {
+                alert("📅 Selecciona una fecha");
+                return;
+            }
+            
+            // Validar que no sea más de 3 días
+            const selectedDate = new Date(fecha);
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const diffDays = Math.ceil((selectedDate - today) / (1000 * 60 * 60 * 24));
+            
+            if(diffDays < 0) {
+                alert("❌ No puedes reservar en fechas pasadas");
+                return;
+            }
+            if(diffDays > 3) {
+                alert("❌ Solo puedes reservar con máximo 3 días de anticipación");
+                return;
+            }
+            
+            try {
+                await addDoc(collection(db, "reservations"), {
+                    userId: currentUser.uid,
+                    userEmail: currentUser.email,
+                    fecha: fecha,
+                    hora: hora,
+                    area: area,
+                    personas: personas,
+                    status: "pendiente",
+                    createdAt: new Date().toISOString()
+                });
+                alert("✅ ¡Reservación creada exitosamente!");
+                loadUserReservations();
+                e.target.reset();
+            } catch(error) {
+                console.error("Error guardando reserva:", error);
+                alert("❌ Error al guardar la reservación");
+            }
+        });
+        
+        // Auth logic
+        const modal = document.getElementById('loginModal');
+        const authBtn = document.getElementById('authBtnRes');
+        const closeBtn = document.querySelector('.close');
+        
+        if(authBtn) authBtn.onclick = () => modal.style.display = 'block';
+        if(closeBtn) closeBtn.onclick = () => modal.style.display = 'none';
+        window.onclick = (e) => { if(e.target == modal) modal.style.display = 'none'; };
+        
+        if(document.getElementById('doLogin')) {
+            document.getElementById('doLogin').onclick = async () => {
+                const email = document.getElementById('loginEmail').value;
+                const password = document.getElementById('loginPassword').value;
+                try {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    alert('✅ Sesión iniciada');
+                    modal.style.display = 'none';
+                    location.reload();
+                } catch(error) {
+                    alert('❌ Error: ' + error.message);
+                }
+            };
+        }
+        
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            const authBtnElem = document.getElementById('authBtnRes');
+            const logoutLi = document.getElementById('logoutLiRes');
+            const adminLink = document.getElementById('adminLinkRes');
+            
+            if(user) {
+                if(authBtnElem) authBtnElem.style.display = 'none';
+                if(logoutLi) logoutLi.style.display = 'block';
+                if(user.email === 'admin@sakura.mx' && adminLink) adminLink.style.display = 'block';
+                
+                const logoutBtn = document.getElementById('logoutBtnRes');
+                if(logoutBtn) {
+                    logoutBtn.onclick = async () => {
+                        await signOut(auth);
+                        alert('Sesión cerrada');
+                        location.reload();
+                    };
+                }
+                loadUserReservations();
+            } else {
+                if(authBtnElem) authBtnElem.style.display = 'block';
+                if(logoutLi) logoutLi.style.display = 'none';
+                if(adminLink) adminLink.style.display = 'none';
+                document.getElementById("reservationsList").innerHTML = '<p>🔐 Inicia sesión para ver tus reservaciones</p>';
+            }
+        });
+        
+        // Nav toggle
+        document.getElementById('navToggle').onclick = () => {
+            document.getElementById('navMenu').classList.toggle('active');
+        };
+    </script>
+</body>
+</html>

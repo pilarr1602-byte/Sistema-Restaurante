@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menú Japonés | Sakura</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo"><i class="fas fa-utensils"></i><span>Sakura</span></div>
+            <button class="nav-toggle" id="navToggle"><i class="fas fa-bars"></i></button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="index.html"><i class="fas fa-home"></i> Inicio</a></li>
+                <li><a href="menu.html" class="active"><i class="fas fa-fish"></i> Menú</a></li>
+                <li><a href="reservar.html"><i class="fas fa-calendar-check"></i> Reservar</a></li>
+                <li id="adminLinkMenu" style="display:none;"><a href="admin.html"><i class="fas fa-user-shield"></i> Admin</a></li>
+                <li><a href="#" id="authBtnMenu"><i class="fas fa-sign-in-alt"></i> Ingresar</a></li>
+                <li id="logoutLiMenu" style="display:none;"><a href="#" id="logoutBtnMenu"><i class="fas fa-sign-out-alt"></i> Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="menu-container">
+        <h1><i class="fas fa-utensils"></i> Nuestro Menú Japonés</h1>
+        
+        <div class="menu-tabs">
+            <button class="tab-btn active" data-category="todo"><i class="fas fa-list"></i> Todo</button>
+            <button class="tab-btn" data-category="entradas"><i class="fas fa-seedling"></i> Entradas</button>
+            <button class="tab-btn" data-category="sushi"><i class="fas fa-fish"></i> Sushi & Rolls</button>
+            <button class="tab-btn" data-category="calientes"><i class="fas fa-fire"></i> Platillos Calientes</button>
+            <button class="tab-btn" data-category="bebidas"><i class="fas fa-mug-hot"></i> Bebidas</button>
+            <button class="tab-btn" data-category="postres"><i class="fas fa-cake"></i> Postres</button>
+        </div>
+
+        <div id="menuItems" class="menu-grid">
+            <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando menú...</div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <div><i class="fas fa-phone"></i> +52 55 1234 5678</div>
+            <div><i class="fab fa-instagram"></i> @sakura.restaurant</div>
+            <div><i class="fas fa-heart"></i> Sabor japonés auténtico</div>
+        </div>
+    </footer>
+
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Ingresar</h2>
+            <input type="email" id="loginEmail" placeholder="Email">
+            <input type="password" id="loginPassword" placeholder="Contraseña">
+            <button id="doLogin">Ingresar</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, auth, initAuth } from './js/firebase-config.js';
+        import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { onAuthStateChanged, signOut, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        
+        initAuth();
+        
+        // Cargar menú desde Firebase
+        async function loadMenuFromFirebase(category = "todo") {
+            const container = document.getElementById("menuItems");
+            container.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando...</div>';
+            
+            try {
+                const menuRef = collection(db, "menu");
+                let q;
+                if(category === "todo") {
+                    q = menuRef;
+                } else {
+                    q = query(menuRef, where("categoria", "==", category));
+                }
+                
+                const snapshot = await getDocs(q);
+                
+                if(snapshot.empty) {
+                    container.innerHTML = '<p>📭 No hay platillos en esta categoría. Agrega algunos en Firebase.</p>';
+                    return;
+                }
+                
+                container.innerHTML = "";
+                snapshot.forEach(doc => {
+                    const item = doc.data();
+                    const card = `
+                        <div class="menu-card">
+                            <img src="${item.imagen}" alt="${item.nombre}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x200?text=Sin+imagen'">
+                            <h3>${item.nombre}</h3>
+                            <p>${item.descripcion || "Platillo tradicional japonés"}</p>
+                            <span class="price">$${item.precio} MXN</span>
+                            <button class="btn-order" onclick="alert('🍣 Agregado: ${item.nombre}')"><i class="fas fa-shopping-cart"></i> Ordenar</button>
+                        </div>
+                    `;
+                    container.innerHTML += card;
+                });
+            } catch(error) {
+                console.error("Error cargando menú:", error);
+                container.innerHTML = '<p>❌ Error cargando el menú. ¿Firestore está configurado?</p>';
+            }
+        }
+        
+        // Tabs
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                loadMenuFromFirebase(btn.dataset.category);
+            });
+        });
+        
+        // Auth logic
+        const modal = document.getElementById('loginModal');
+        const authBtn = document.getElementById('authBtnMenu');
+        const closeBtn = document.querySelector('.close');
+        
+        if(authBtn) authBtn.onclick = () => modal.style.display = 'block';
+        if(closeBtn) closeBtn.onclick = () => modal.style.display = 'none';
+        window.onclick = (e) => { if(e.target == modal) modal.style.display = 'none'; };
+        
+        if(document.getElementById('doLogin')) {
+            document.getElementById('doLogin').onclick = async () => {
+                const email = document.getElementById('loginEmail').value;
+                const password = document.getElementById('loginPassword').value;
+                try {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    alert('✅ Sesión iniciada');
+                    modal.style.display = 'none';
+                    location.reload();
+                } catch(error) {
+                    alert('❌ Error: ' + error.message);
+                }
+            };
+        }
+        
+        onAuthStateChanged(auth, (user) => {
+            const authBtnElem = document.getElementById('authBtnMenu');
+            const logoutLi = document.getElementById('logoutLiMenu');
+            const adminLink = document.getElementById('adminLinkMenu');
+            
+            if(user) {
+                if(authBtnElem) authBtnElem.style.display = 'none';
+                if(logoutLi) logoutLi.style.display = 'block';
+                if(user.email === 'admin@sakura.mx' && adminLink) adminLink.style.display = 'block';
+                
+                const logoutBtn = document.getElementById('logoutBtnMenu');
+                if(logoutBtn) {
+                    logoutBtn.onclick = async () => {
+                        await signOut(auth);
+                        alert('Sesión cerrada');
+                        location.reload();
+                    };
+                }
+            } else {
+                if(authBtnElem) authBtnElem.style.display = 'block';
+                if(logoutLi) logoutLi.style.display = 'none';
+                if(adminLink) adminLink.style.display = 'none';
+            }
+        });
+        
+        // Nav toggle
+        const navToggle = document.getElementById('navToggle');
+        if(navToggle) {
+            navToggle.onclick = () => {
+                document.getElementById('navMenu').classList.toggle('active');
+            };
+        }
+        
+        // Cargar menú al inicio
+        loadMenuFromFirebase("todo");
+    </script>
+</body>
+</html>6

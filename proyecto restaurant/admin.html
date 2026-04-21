@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Sakura</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo"><i class="fas fa-utensils"></i><span>Sakura</span></div>
+            <button class="nav-toggle" id="navToggle"><i class="fas fa-bars"></i></button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="index.html"><i class="fas fa-home"></i> Inicio</a></li>
+                <li><a href="menu.html"><i class="fas fa-fish"></i> Menú</a></li>
+                <li><a href="reservar.html"><i class="fas fa-calendar-check"></i> Reservar</a></li>
+                <li><a href="admin.html" class="active"><i class="fas fa-user-shield"></i> Admin</a></li>
+                <li><a href="#" id="logoutBtnAdmin"><i class="fas fa-sign-out-alt"></i> Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="admin-container">
+        <h1><i class="fas fa-user-shield"></i> Panel Administrador</h1>
+        
+        <div class="admin-stats">
+            <div class="stat-card"><i class="fas fa-users"></i><span id="totalReservas">0</span><p>Reservas totales</p></div>
+            <div class="stat-card"><i class="fas fa-clock"></i><span id="pendientesCount">0</span><p>Pendientes</p></div>
+            <div class="stat-card"><i class="fas fa-check-circle"></i><span id="activasCount">0</span><p>Activas</p></div>
+        </div>
+
+        <div class="admin-tabs">
+            <button class="admin-tab active" data-tab="pendiente">⏳ Pendientes</button>
+            <button class="admin-tab" data-tab="activa">✅ Activas (Check-in)</button>
+            <button class="admin-tab" data-tab="finalizada">🏁 Finalizadas</button>
+            <button class="admin-tab" data-tab="todas">📋 Todas</button>
+        </div>
+
+        <div id="adminReservationsList" class="admin-reservations">
+            <div class="loading">Cargando reservaciones...</div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <div><i class="fas fa-phone"></i> +52 55 1234 5678</div>
+            <div><i class="fab fa-instagram"></i> @sakura.restaurant</div>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { db, auth, initAuth } from './js/firebase-config.js';
+        import { collection, getDocs, updateDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        
+        initAuth();
+        let allReservations = [];
+        
+        async function loadAdminReservations(filter = "pendiente") {
+            try {
+                const reservationsRef = collection(db, "reservations");
+                let q;
+                
+                if(filter === "todas") {
+                    q = reservationsRef;
+                } else {
+                    q = query(reservationsRef, where("status", "==", filter));
+                }
+                
+                const snapshot = await getDocs(q);
+                allReservations = [];
+                snapshot.forEach(doc => {
+                    allReservations.push({ id: doc.id, ...doc.data() });
+                });
+                
+                const container = document.getElementById("adminReservationsList");
+                
+                if(allReservations.length === 0) {
+                    container.innerHTML = '<div class="no-reservations">📭 No hay reservaciones en esta categoría</div>';
+                    updateStats();
+                    return;
+                }
+                
+                container.innerHTML = allReservations.map(res => `
+                    <div class="admin-res-card">
+                        <div class="res-info">
+                            <strong>📅 ${res.fecha}</strong> | ⏰ ${res.hora} | 👥 ${res.personas} pers
+                            <br>
+                            ${res.area === "fumar" ? "🚬 Fumadores" : "🚭 No fumadores"}
+                            <br>
+                            📧 ${res.userEmail || res.userId}
+                        </div>
+                        <div class="res-actions">
+                            <span class="status-badge ${res.status}">
+                                ${res.status === "pendiente" ? "⏳ Pendiente" : res.status === "activa" ? "✅ Activa" : "🏁 Finalizada"}
+                            </span>
+                            ${res.status === "pendiente" ? `<button class="btn-checkin" onclick="window.checkInReservation('${res.id}')">✅ Hacer Check-in</button>` : ''}
+                            ${res.status === "activa" ? `<button class="btn-checkout" onclick="window.checkOutReservation('${res.id}')">🏁 Check-out</button>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+                
+                updateStats();
+            } catch(error) {
+                console.error("Error cargando reservaciones:", error);
+                document.getElementById("adminReservationsList").innerHTML = '<p>❌ Error cargando reservaciones. ¿Firestore está configurado?</p>';
+            }
+        }
+        
+        function updateStats() {
+            const total = allReservations.length;
+            const pendientes = allReservations.filter(r => r.status === "pendiente").length;
+            const activas = allReservations.filter(r => r.status === "activa").length;
+            
+            document.getElementById("totalReservas").innerText = total;
+            document.getElementById("pendientesCount").innerText = pendientes;
+            document.getElementById("activasCount").innerText = activas;
+        }
+        
+        window.checkInReservation = async (id) => {
+            try {
+                await updateDoc(doc(db, "reservations", id), { 
+                    status: "activa", 
+                    checkInTime: new Date().toISOString() 
+                });
+                alert("✅ Check-in realizado");
+                loadAdminReservations("activa");
+            } catch(error) {
+                alert("❌ Error al hacer check-in");
+            }
+        };
+        
+        window.checkOutReservation = async (id) => {
+            try {
+                await updateDoc(doc(db, "reservations", id), { 
+                    status: "finalizada", 
+                    checkOutTime: new Date().toISOString() 
+                });
+                alert("🏁 Check-out realizado");
+                loadAdminReservations("finalizada");
+            } catch(error) {
+                alert("❌ Error al hacer check-out");
+            }
+        };
+        
+        // Tabs
+        document.querySelectorAll(".admin-tab").forEach(tab => {
+            tab.addEventListener("click", () => {
+                document.querySelectorAll(".admin-tab").forEach(t => t.classList.remove("active"));
+                tab.classList.add("active");
+                loadAdminReservations(tab.dataset.tab);
+            });
+        });
+        
+        // Auth check - solo admin
+        onAuthStateChanged(auth, (user) => {
+            if(!user || user.email !== 'admin@sakura.mx') {
+                alert("⛔ Acceso denegado. Solo administradores.");
+                window.location.href = "index.html";
+            } else {
+                loadAdminReservations("pendiente");
+            }
+        });
+        
+        // Logout
+        document.getElementById('logoutBtnAdmin').onclick = async () => {
+            await signOut(auth);
+            window.location.href = "index.html";
+        };
+        
+        // Nav toggle
+        document.getElementById('navToggle').onclick = () => {
+            document.getElementById('navMenu').classList.toggle('active');
+        };
+    </script>
+</body>
+</html>

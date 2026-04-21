@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Sakura Japanese Restaurant</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <i class="fas fa-utensils"></i>
+                <span>Sakura</span>
+            </div>
+            <button class="nav-toggle" id="navToggle">
+                <i class="fas fa-bars"></i>
+            </button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="index.html" class="active"><i class="fas fa-home"></i> Inicio</a></li>
+                <li><a href="menu.html"><i class="fas fa-fish"></i> Menú</a></li>
+                <li><a href="reservar.html"><i class="fas fa-calendar-check"></i> Reservar</a></li>
+                <li id="adminLink" style="display:none;"><a href="admin.html"><i class="fas fa-user-shield"></i> Admin</a></li>
+                <li><a href="#" id="authBtn"><i class="fas fa-sign-in-alt"></i> Ingresar</a></li>
+                <li id="logoutLi" style="display:none;"><a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Salir</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <header class="hero">
+        <div class="hero-content">
+            <h1>Sakura Japanese Restaurant</h1>
+            <p>Auténtica experiencia culinaria de Japón</p>
+            <a href="reservar.html" class="btn-primary">Reservar ahora <i class="fas fa-arrow-right"></i></a>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="intro">
+            <h2><i class="fas fa-heart"></i> Bienvenidos a Sakura</h2>
+            <p>Sumérgete en la cultura japonesa a través de nuestros platillos tradicionales y modernos.</p>
+            <div class="features">
+                <div class="feature-card">
+                    <i class="fas fa-dragon"></i>
+                    <h3>Tradición</h3>
+                    <p>Recetas ancestrales</p>
+                </div>
+                <div class="feature-card">
+                    <i class="fas fa-leaf"></i>
+                    <h3>Frescura</h3>
+                    <p>Ingredientes premium</p>
+                </div>
+                <div class="feature-card">
+                    <i class="fas fa-peace"></i>
+                    <h3>Ambiente</h3>
+                    <p>Espacio zen</p>
+                </div>
+            </div>
+        </section>
+
+        <aside class="info-aside">
+            <h3><i class="fas fa-clock"></i> Horarios</h3>
+            <p>Lunes a Domingo: 12:00 - 23:00</p>
+            <h3><i class="fas fa-map-marker-alt"></i> Ubicación</h3>
+            <p>Av. Japón 123, CDMX</p>
+            <h3><i class="fas fa-smoking"></i> Áreas</h3>
+            <p>Fumadores y No fumadores</p>
+        </aside>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <div><i class="fas fa-phone"></i> +52 55 1234 5678</div>
+            <div><i class="fab fa-instagram"></i> @sakura.restaurant</div>
+        </div>
+        <p>&copy; 2026 Sakura Japanese Restaurant</p>
+    </footer>
+
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Ingresar</h2>
+            <input type="email" id="loginEmail" placeholder="Correo electrónico">
+            <input type="password" id="loginPassword" placeholder="Contraseña">
+            <button id="doLogin">Ingresar</button>
+            <hr>
+            <p>👑 Admin: admin@sakura.mx / admin123</p>
+            <p>👤 Usuario: usuario@test.com / 123456</p>
+        </div>
+    </div>
+
+    <script>
+        // ========================================
+        // 🔥 LINK DE FIREBASE EN LA CONSOLA 🔥
+        // ========================================
+        console.log("%c🌸 SAKURA JAPANESE RESTAURANT 🌸", "color: #e67e22; font-size: 16px; font-weight: bold;");
+        console.log("%c🔥 LINK PARA CREAR FIREBASE:", "color: #27ae60; font-size: 14px; font-weight: bold;");
+        console.log("%chttps://console.firebase.google.com/", "color: #3498db; font-size: 14px; text-decoration: underline;");
+        console.log("%c📋 Pasos:", "color: #e67e22; font-size: 12px;");
+        console.log("1. Crear proyecto en Firebase");
+        console.log("2. Registrar aplicación web");
+        console.log("3. Copiar configuración a js/firebase-config.js");
+        console.log("4. Habilitar Authentication (Email/Password)");
+        console.log("5. Habilitar Firestore Database");
+        
+        // Modal
+        const modal = document.getElementById('loginModal');
+        const authBtn = document.getElementById('authBtn');
+        const closeBtn = document.querySelector('.close');
+        
+        authBtn.onclick = () => modal.style.display = 'block';
+        closeBtn.onclick = () => modal.style.display = 'none';
+        window.onclick = (e) => { if(e.target == modal) modal.style.display = 'none'; };
+        
+        // Login
+        document.getElementById('doLogin').onclick = () => {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if(email === "admin@sakura.mx" && password === "admin123") {
+                alert("✅ Admin");
+                localStorage.setItem('user', 'admin');
+                location.reload();
+            } else if(email === "usuario@test.com" && password === "123456") {
+                alert("✅ Usuario");
+                localStorage.setItem('user', 'user');
+                location.reload();
+            } else {
+                alert("❌ Error");
+            }
+        };
+        
+        // Verificar sesión
+        if(localStorage.getItem('user')) {
+            document.getElementById('authBtn').style.display = 'none';
+            document.getElementById('logoutLi').style.display = 'block';
+            if(localStorage.getItem('user') === 'admin') {
+                document.getElementById('adminLink').style.display = 'block';
+            }
+        }
+        
+        // Logout
+        document.getElementById('logoutBtn').onclick = () => {
+            localStorage.removeItem('user');
+            location.reload();
+        };
+        
+        // Menú responsive
+        document.getElementById('navToggle').onclick = () => {
+            document.getElementById('navMenu').classList.toggle('active');
+        };
+    </script>
+</body>
+</html>
